@@ -1,6 +1,9 @@
 CHANGELOG
 =========
 
+v0.13.1
+* Add force_seperate_dict by austin
+
 v0.13.0
 -------
 
