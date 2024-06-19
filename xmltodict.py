@@ -197,25 +197,22 @@ class _DictSAXHandler:
                     item[key] = data
         return item
 
-    def _should_force_seperate_dict(self, key, value):
-        if not self.force_seperate_dict:
+    @staticmethod
+    def _is_true_or_returns_true(handler, boolean_or_callable, key, value):
+        if not boolean_or_callable:
             return False
-        if isinstance(self.force_seperate_dict, bool):
-            return self.force_seperate_dict
+        if isinstance(boolean_or_callable, bool):
+            return boolean_or_callable
         try:
-            return key in self.force_seperate_dict
+            return key in boolean_or_callable
         except TypeError:
-            return self.force_seperate_dict(self.path[:-1], key, value)
+            return boolean_or_callable(handler.path[:-1], key, value)
+
+    def _should_force_seperate_dict(self, key, value):
+        return self._is_true_or_returns_true(self, self.force_seperate_dict, key, value)
 
     def _should_force_list(self, key, value):
-        if not self.force_list:
-            return False
-        if isinstance(self.force_list, bool):
-            return self.force_list
-        try:
-            return key in self.force_list
-        except TypeError:
-            return self.force_list(self.path[:-1], key, value)
+        return self._is_true_or_returns_true(self, self.force_list, key, value)
 
 
 def parse(xml_input, encoding=None, expat=expat, process_namespaces=False,
