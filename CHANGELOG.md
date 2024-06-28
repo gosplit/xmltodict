@@ -3,6 +3,7 @@ CHANGELOG
 
 v0.13.0-pvmod
 * Add force_seperate_dict by austin
+* Fix dicttoxml from list of dict to single parent node by austin
 
 v0.13.0
 -------
