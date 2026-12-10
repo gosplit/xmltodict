@@ -233,3 +233,47 @@ xmlns:b="http://b.com/"><x a:attr="val">1</x><a:y>2</a:y><b:z>3</b:z></root>'''
         expected_xml = '<?xml version="1.0" encoding="utf-8"?>\n<x>false</x>'
         xml = unparse(dict(x=False))
         self.assertEqual(xml, expected_xml)
+
+    def test_reject_unsafe_element_names(self):
+        for name in ('a><evil/><b', '?pi', '!x', 'a/b', 'a"b', "a'b",
+                     'a=b', 'a b'):
+            with self.assertRaises(ValueError, msg=name):
+                unparse({'r': {name: '1'}})
+
+    def test_reject_unsafe_attribute_names(self):
+        for name in ('@a><evil', '@a b', '@a="x"'):
+            with self.assertRaises(ValueError, msg=name):
+                unparse({'r': {name: '1'}})
+        with self.assertRaises(ValueError):
+            unparse({'r': {'@xmlns': {'a b': 'http://a.com/'}}})
+
+    def test_valid_names_still_emitted(self):
+        self.assertEqual(
+            _strip(unparse({'r': {'@ns:id': '1', 'ns:a-b.c_d': '2'}})),
+            '<r ns:id="1"><ns:a-b.c_d>2</ns:a-b.c_d></r>')
+
+    def test_none_attribute_is_empty(self):
+        self.assertEqual(_strip(unparse({'r': {'@x': None, 'b': None}})),
+                         '<r x=""><b></b></r>')
+
+    def test_empty_list_emits_no_element(self):
+        self.assertEqual(_strip(unparse({'r': {'a': []}})), '<r></r>')
+        self.assertEqual(
+            _strip(unparse({'r': {'a': [], 'b': '1'}}, pretty=True)),
+            '<r>\n\t<b>1</b>\n</r>')
+
+    def test_empty_list_jenkins_view_job_names(self):
+        # jenkins_deploy clears a ListView by setting jobNames.string = []
+        view = {'hudson.model.ListView': {'jobNames': {
+            'comparator': {'@class': 'java.lang.String$CaseInsensitiveComparator'},
+            'string': []}}}
+        self.assertEqual(
+            _strip(unparse(view)),
+            '<hudson.model.ListView><jobNames>'
+            '<comparator class="java.lang.String$CaseInsensitiveComparator"></comparator>'
+            '</jobNames></hudson.model.ListView>')
+
+    def test_list_of_single_key_dicts_keeps_single_parent(self):
+        self.assertEqual(
+            _strip(unparse({'r': [{'a': '1'}, {'b': '2'}, {'a': '3'}]})),
+            '<r><a>1</a><b>2</b><a>3</a></r>')

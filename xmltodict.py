@@ -29,7 +29,7 @@ except NameError:  # pragma no cover
     _unicode = str
 
 __author__ = 'Martin Blech'
-__version__ = '0.13.0.1'
+__version__ = '0.13.0.2'
 __license__ = 'MIT'
 
 
@@ -410,6 +410,31 @@ def _process_namespace(name, namespaces, ns_sep=':', attr_prefix='@'):
     return name
 
 
+def _validate_name(value, kind):
+    """Reject element/attribute names that could break out of tag context.
+
+    Backport of upstream xmltodict 0.15.0/0.15.1 (CVE-2025-9375).
+    kind: 'element' or 'attribute' (used in error messages)
+    """
+    if not isinstance(value, _basestring):
+        raise ValueError('{} name must be a string'.format(kind))
+    if value.startswith('?') or value.startswith('!'):
+        raise ValueError(
+            'Invalid {} name: cannot start with "?" or "!"'.format(kind))
+    if '<' in value or '>' in value:
+        raise ValueError(
+            'Invalid {} name: "<" or ">" not allowed'.format(kind))
+    if '/' in value:
+        raise ValueError('Invalid {} name: "/" not allowed'.format(kind))
+    if '"' in value or "'" in value:
+        raise ValueError('Invalid {} name: quotes not allowed'.format(kind))
+    if '=' in value:
+        raise ValueError('Invalid {} name: "=" not allowed'.format(kind))
+    if any(ch.isspace() for ch in value):
+        raise ValueError(
+            'Invalid {} name: whitespace not allowed'.format(kind))
+
+
 def _emit(key, value, content_handler,
           attr_prefix='@',
           cdata_key='#text',
@@ -428,13 +453,15 @@ def _emit(key, value, content_handler,
         if result is None:
             return
         key, value = result
+    _validate_name(key, 'element')
 
     are_all_children_single_dict = False
     if isinstance(value, (_basestring, dict)):
         value = [value] # str - single child / dict - named childs to be hold in single parent
     elif hasattr(value, '__iter__'): # multiple childs, need check see if we can use single parent node to contain all children
         value = [*value] # build a list in case the value is a generator which can only iterate once
-        if all(isinstance(listitem, dict) and len(listitem) == 1 for listitem in value):
+        # an empty list emits no element (all() of an empty list is True, so guard it explicitly)
+        if value and all(isinstance(listitem, dict) and len(listitem) == 1 for listitem in value):
             are_all_children_single_dict = True
             value = [value] # multiple childs but all are dicts with single key, so we can use single parent node to contain all children
         else:
@@ -475,13 +502,21 @@ def _emit(key, value, content_handler,
                                         attr_prefix)
                 if ik == '@xmlns' and isinstance(iv, dict):
                     for k, v in iv.items():
+                        if k:
+                            _validate_name(k, 'attribute')
                         attr = 'xmlns{}'.format(':{}'.format(k) if k else '')
-                        attrs[attr] = _unicode(v)
+                        attrs[attr] = '' if v is None else _unicode(v)
                     continue
-                if not isinstance(iv, _unicode):
+                if iv is None:
+                    iv = ''
+                elif not isinstance(iv, _unicode):
                     iv = _unicode(iv)
-                attrs[ik[len(attr_prefix):]] = iv
+                attr_name = ik[len(attr_prefix):]
+                _validate_name(attr_name, 'attribute')
+                attrs[attr_name] = iv
                 continue
+            if isinstance(iv, list) and not iv:
+                continue # skip empty lists so no empty child element is created
             children.append((ik, iv))
         if type(indent) is int:
             indent = ' ' * indent
