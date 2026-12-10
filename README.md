@@ -33,6 +33,77 @@
 }
 ```
 
+## About this fork: `xmltodict-pvmod`
+
+This is a fork of [martinblech/xmltodict](https://github.com/martinblech/xmltodict) 0.13.0, published as
+`xmltodict-pvmod` on the JDS-PV `pv-automation-lib` feed. It is a drop-in replacement: it is still imported as
+`import xmltodict`, and the default behavior matches upstream 0.13.0 except for the changes listed below.
+
+### Why
+
+The PV automation deploy tool (`Tools/jenkins_deploy.py` in JDS-PV/Automation) reads a Jenkins job's
+`config.xml`, changes it, and writes it back. In Jenkins, the order of the elements under `<parameterDefinitions>`
+is the order of the fields on the "Build with Parameters" page. Stock xmltodict groups same-named siblings under one
+key. That loses their order relative to other siblings, so one round trip reorders the job's parameters:
+
+```python
+>>> xmltodict.parse('<p><A>1</A><B>2</B><A>3</A></p>')
+{'p': {'A': ['1', '3'], 'B': '2'}}
+>>> xmltodict.unparse(_, full_document=False)
+'<p><A>1</A><A>3</A><B>2</B></p>'     # B moved after the second A
+```
+
+`force_list` does not help. It only decides whether a single child becomes a list, and siblings are still grouped by
+name. A `postprocessor` can't help either, because the order is already gone after parsing.
+
+Upstream treats sibling order as a known limitation: see
+[#182](https://github.com/martinblech/xmltodict/issues/182), [#125](https://github.com/martinblech/xmltodict/issues/125),
+[#142](https://github.com/martinblech/xmltodict/pull/142) and [#340](https://github.com/martinblech/xmltodict/issues/340).
+This fork's feature was proposed in [#350](https://github.com/martinblech/xmltodict/pull/350), which was declined. So
+it is maintained here.
+
+### What is different from upstream 0.13.0
+
+- **`parse(..., force_seperate_dict=...)`**: keeps document order for the listed elements. The parent's children
+  become a list of single-key dicts, in the order they appear in the document. `force_seperate_dict` accepts the
+  same forms as `force_list`: `True`, a tuple of tag names, or a callable `(path, key, value)`.
+
+  ```python
+  >>> xmltodict.parse('<p><A>1</A><B>2</B><A>3</A></p>', force_seperate_dict=('A',))
+  {'p': [{'A': '1'}, {'B': '2'}, {'A': '3'}]}
+  ```
+
+- **`unparse()` of a list of single-key dicts**: writes them under one parent element, in list order, so the result
+  above round-trips unchanged: `<p><A>1</A><B>2</B><A>3</A></p>`. Upstream writes one `<p>` per list item instead.
+- **`force_list`** does not wrap a value that is already a list a second time.
+- **Text whitespace is preserved** when parsing (`'  v  '` stays `'  v  '`). This fork's base includes upstream's
+  "Ensure significant whitespace is not trimmed" change. Upstream reverted that change in 0.14.2, but this fork keeps
+  it on purpose because the deploy tool compares job descriptions before and after editing them.
+
+### Fixes backported from later upstream releases (0.13.0.2)
+
+- `unparse()` rejects unsafe element and attribute names (`<` `>` `/` quotes `=` whitespace, or a leading `?` or `!`)
+  with `ValueError`. From upstream 0.15.0/0.15.1 (CVE-2025-9375).
+- `unparse()` writes a `None` attribute value as `""` instead of `"None"`. From upstream 1.0.3.
+- `unparse()` writes nothing for an empty list. From upstream 1.0.0. This also fixes a regression in this fork: the
+  single-parent change used to emit one empty element for `[]`. For example, clearing a Jenkins ListView with
+  `jobNames.string = []` produced `<string></string>`.
+
+Other upstream 1.x changes (`force_cdata`, comment round-trip, namespace and text validation, Python 3.11+ only) are
+not included. This fork's two features both live in `_emit()` and `push_data()`, which upstream rewrote, so they are
+not a simple rebase.
+
+### Versioning and install
+
+Versions are `<upstream base>.<fork patch>`, for example `0.13.0.2`. See [CHANGELOG.md](CHANGELOG.md).
+
+```sh
+pip install xmltodict-pvmod \
+  --extra-index-url https://pkgs.dev.azure.com/jblprd/JDS-PV/_packaging/pv-automation-lib/pypi/simple/
+```
+
+Do not install stock `xmltodict` next to it. Both install the same `xmltodict` module.
+
 ## Namespace support
 
 By default, `xmltodict` does no XML namespace processing (it just treats namespace declarations as regular node attributes), but passing `process_namespaces=True` will make it expand namespaces for you:
