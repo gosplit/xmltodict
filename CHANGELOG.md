@@ -1,11 +1,14 @@
 CHANGELOG
 =========
 
-v0.13.0.2-pvmod
+v0.13.0.3-pvmod
 * unparse: reject unsafe element/attribute names (backport of upstream 0.15.0/0.15.1, CVE-2025-9375)
 * unparse: serialize None attribute values as "" instead of "None" (backport of upstream 1.0.3)
 * unparse: emit no element for an empty list (backport of upstream 1.0.0; fixes a pvmod regression
   that emitted one empty element)
+
+v0.13.0.2-pvmod
+* Published 2024-07-01 from the v0.13.0.1 code with only the version bumped (not committed at the time)
 
 v0.13.0-pvmod
 * Add force_seperate_dict by austin

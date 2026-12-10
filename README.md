@@ -80,7 +80,7 @@ it is maintained here.
   "Ensure significant whitespace is not trimmed" change. Upstream reverted that change in 0.14.2, but this fork keeps
   it on purpose because the deploy tool compares job descriptions before and after editing them.
 
-### Fixes backported from later upstream releases (0.13.0.2)
+### Fixes backported from later upstream releases (0.13.0.3)
 
 - `unparse()` rejects unsafe element and attribute names (`<` `>` `/` quotes `=` whitespace, or a leading `?` or `!`)
   with `ValueError`. From upstream 0.15.0/0.15.1 (CVE-2025-9375).
@@ -95,7 +95,7 @@ not a simple rebase.
 
 ### Versioning and install
 
-Versions are `<upstream base>.<fork patch>`, for example `0.13.0.2`. See [CHANGELOG.md](CHANGELOG.md).
+Versions are `<upstream base>.<fork patch>`, for example `0.13.0.3`. See [CHANGELOG.md](CHANGELOG.md).
 
 ```sh
 pip install xmltodict-pvmod \
